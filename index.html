@@ -143,7 +143,7 @@ function render(){
  renderList(list);
 }
 function renderList(list=all()){
- const q=$('search').value.toLowerCase(),y=$('yearFilter').value,df=$('distFilter').value;
+ let q=$('search').value.toLowerCase();if(q.includes('@')){$('search').value='';q=''},y=$('yearFilter').value,df=$('distFilter').value;
  let f=list.filter(a=>(!q||nameFor(a).toLowerCase().includes(q)||a.d.includes(q))&&(!y||a.d.startsWith(y)));
  if(df==='5')f=f.filter(a=>a.km<=5.5); if(df==='10')f=f.filter(a=>a.km>5.5&&a.km<=10.5); if(df==='21')f=f.filter(a=>a.km>10.5&&a.km<=22.5); if(df==='42')f=f.filter(a=>a.km>22.5);
  $('raceList').innerHTML=f.slice(0,limit).map(a=>`<div class="race"><div><b>${fmtDate(a.d)}</b><br><small>${a.d.slice(11,16)}</small></div><div><b>${nameFor(a)}</b><br><small>${a.city?a.city+'/'+(a.uf||''):'Local pelo GPX'} ${a.hr?'· FC média '+Math.round(a.hr)+' bpm':''}</small></div><div><b>${fmtKm(a.km)}</b></div><div class="hide">${fmtTime(a.s)}</div><div class="pill hide">${fmtPace(a.s/a.km)}</div></div>`).join('');
@@ -263,6 +263,7 @@ $('accSignup').onclick=async()=>{const {data,error}=await sb.auth.signUp({email:
  await refreshAccount();if(data.session)$('accountDialog').close();};
 $('accGoogle').onclick=async()=>{const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error)$('accMsg').textContent='Google não abriu: '+error.message+' (provedor Google ainda não ativado no Supabase)';};
 $('accLogout').onclick=async()=>{await sb.auth.signOut();cloud=[];render();await refreshAccount();$('accountDialog').close();};
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',()=>{if($('search').value.includes('@'))$('search').value='';renderList();}));
 refreshAccount();
 </script>
 </body></html>
