@@ -54,7 +54,7 @@ dialog{background:var(--card);color:var(--text);border:1px solid var(--line);bor
 <section class="card"><h2>🗺️ Onde já corri</h2><div class="map" id="places"></div><p class="note">Extraído dos 837 arquivos GPX importados: 6 estados brasileiros e 2 países. Só cidade/estado/país aparecem — nunca o traçado exato.</p></section>
 
 <section class="card"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><h2>Todas as corridas</h2><button id="addBtn">＋ Nova prova / treino</button></div>
-<div class="controls"><input id="search" placeholder="Buscar por nome ou data"><select id="yearFilter"><option value="">Todos os anos</option></select><select id="distFilter"><option value="">Todas as distâncias</option><option value="5">Até 5 km</option><option value="10">5–10 km</option><option value="21">10–21 km</option><option value="42">Acima de 21 km</option></select><button class="secondary" id="moreBtn">Mostrar mais</button></div>
+<div class="controls"><input id="search" placeholder="Buscar por nome ou data" autocomplete="off" name="busca-corrida"><select id="yearFilter"><option value="">Todos os anos</option></select><select id="distFilter"><option value="">Todas as distâncias</option><option value="5">Até 5 km</option><option value="10">5–10 km</option><option value="21">10–21 km</option><option value="42">Acima de 21 km</option></select><button class="secondary" id="moreBtn">Mostrar mais</button></div>
 <div class="race race-head"><div>Data</div><div>Prova/Treino</div><div>Distância</div><div class="hide">Tempo</div><div class="hide" style="text-align:center">Pace</div></div><div id="raceList"></div><p class="note" id="countNote"></p></section>
 </main>
 
@@ -243,7 +243,7 @@ async function loadCloud(){
  if(!sb||!currentUser)return;
  const {data,error}=await sb.from('corrida_activities').select('*').eq('user_id',currentUser.id).order('started_at',{ascending:false}).limit(2000);
  if(error){console.warn(error);return}
- cloud=(data||[]).map(a=>({d:String(a.started_at).slice(0,19),km:Number(a.distance_km),s:a.duration_seconds,climb:Number(a.elevation_m||0),hr:a.avg_hr,name:a.name,city:a.city,uf:a.uf,country:a.country,kind:a.kind,featured:a.featured}));
+ cloud=(data||[]).filter(a=>Number(a.distance_km)>0).map(a=>({d:String(a.started_at).slice(0,19),km:Number(a.distance_km),s:Number(a.duration_s??a.duration_seconds??0),climb:Number(a.climb_m??a.elevation_m??0),hr:a.avg_hr,name:a.name,city:a.city,uf:a.uf,country:a.country,kind:a.kind,featured:a.featured}));
  render();
 }
 async function refreshAccount(){
