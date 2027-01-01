@@ -74,8 +74,8 @@ dialog{background:var(--card);color:var(--text);border:1px solid var(--line);bor
 <section class="card" id="healthPanel" style="display:none"><h2>❤️ Minha saúde <small id="healthVisibility" style="color:#93a7c9"></small></h2>
 <div class="grid" id="healthStats"></div></section>
 <section class="card"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><h2>Todas as corridas</h2><button id="addBtn">＋ Nova prova / treino</button></div>
-<div class="controls"><input id="search" placeholder="Buscar por nome ou data" autocomplete="off" name="busca-corrida"><select id="yearFilter"><option value="">Todos os anos</option></select><select id="distFilter"><option value="">Todas as distâncias</option><option value="5">Até 5 km</option><option value="10">5–10 km</option><option value="21">10–21 km</option><option value="42">Acima de 21 km</option></select><button class="secondary" id="moreBtn">Mostrar mais</button></div>
-<div class="race race-head"><div>Data</div><div>Prova/Treino</div><div>Distância</div><div class="hide">Tempo</div><div class="hide" style="text-align:center">Pace</div></div><div id="raceList"></div><p class="note" id="countNote"></p></section>
+<div class="controls"><input id="search" placeholder="Buscar por nome ou data" autocomplete="off" name="busca-corrida"><select id="yearFilter"><option value="">Todos os anos</option></select><select id="distFilter"><option value="">Todas as distâncias</option><option value="5">Até 5 km</option><option value="10">5–10 km</option><option value="21">10–21 km</option><option value="42">Acima de 21 km</option></select><select id="pageSize"><option value="10">10 por página</option><option value="20" selected>20 por página</option><option value="30">30 por página</option><option value="50">50 por página</option><option value="0">Todas</option></select></div>
+<div class="race race-head"><div>Data</div><div>Prova/Treino</div><div>Distância</div><div class="hide">Tempo</div><div class="hide" style="text-align:center">Pace</div></div><div id="raceList"></div><div style="display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:14px"><button class="secondary" id="prevPage">← Anterior</button><span class="note" id="countNote" style="text-align:center"></span><button class="secondary" id="nextPage">Próxima →</button></div></section>
 </main>
 
 <dialog id="settingsDialog"><h2>⚙️ Configurações</h2>
@@ -136,7 +136,7 @@ const BASE=[{"d":"2026-12-31T06:17:45","km":15.03,"s":4987,"pace":331.8,"climb":
 let manual=[]; try{manual=JSON.parse(localStorage.getItem('perfilCorridaManual')||'[]')}catch(e){}
 manual=manual.filter(a=>a&&a.d&&!isNaN(new Date(a.d))&&Number(a.km)>0&&Number(a.s)>0);
 localStorage.setItem('perfilCorridaManual',JSON.stringify(manual));
-let limit=30;
+let page=1,pageSize=20;
 const $=id=>document.getElementById(id);
 const fmtKm=v=>v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' km';
 const fmtTime=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`:`${m}:${String(x).padStart(2,'0')}`};
@@ -178,19 +178,24 @@ function renderList(list=all()){
  let q=$('search').value.toLowerCase();if(q.includes('@')){$('search').value='';q=''}const y=$('yearFilter').value,df=$('distFilter').value;
  let f=list.filter(a=>(!q||nameFor(a).toLowerCase().includes(q)||a.d.includes(q))&&(!y||a.d.startsWith(y)));
  if(df==='5')f=f.filter(a=>a.km<=5.5); if(df==='10')f=f.filter(a=>a.km>5.5&&a.km<=10.5); if(df==='21')f=f.filter(a=>a.km>10.5&&a.km<=22.5); if(df==='42')f=f.filter(a=>a.km>22.5);
- $('raceList').innerHTML=f.slice(0,limit).map(a=>`<div class="race"><div><b>${fmtDate(a.d)}</b><br><small>${a.d.slice(11,16)}</small></div><div><b>${nameFor(a)}</b><br><small>${a.city?a.city+'/'+(a.uf||''):'Local pelo GPX'} ${a.hr?'· FC média '+Math.round(a.hr)+' bpm':''}</small></div><div><b>${fmtKm(a.km)}</b></div><div class="hide">${fmtTime(a.s)}</div><div class="pill hide">${fmtPace(a.s/a.km)}</div></div>`).join('');
- $('countNote').textContent=`Mostrando ${Math.min(limit,f.length)} de ${f.length} corridas, da mais recente para a mais antiga.`;
+ const pages=pageSize?Math.max(1,Math.ceil(f.length/pageSize)):1;if(page>pages)page=pages;const start=pageSize?(page-1)*pageSize:0;
+ $('raceList').innerHTML=f.slice(start,pageSize?start+pageSize:undefined).map(a=>`<div class="race"><div><b>${fmtDate(a.d)}</b><br><small>${a.d.slice(11,16)}</small></div><div><b>${nameFor(a)}</b><br><small>${a.city?a.city+'/'+(a.uf||''):'Local pelo GPX'} ${a.hr?'· FC média '+Math.round(a.hr)+' bpm':''}</small></div><div><b>${fmtKm(a.km)}</b></div><div class="hide">${fmtTime(a.s)}</div><div class="pill hide">${fmtPace(a.s/a.km)}</div></div>`).join('');
+ $('countNote').textContent=pageSize?`Página ${page} de ${pages} · ${f.length} corridas`:`${f.length} corridas`;
+ $('prevPage').disabled=page<=1;$('nextPage').disabled=page>=pages;
+ $('prevPage').style.opacity=page<=1?.4:1;$('nextPage').style.opacity=page>=pages?.4:1;
 }
 const years=[...new Set(BASE.map(a=>a.d.slice(0,4)))].sort().reverse();years.forEach(y=>{const o=document.createElement('option');o.value=y;o.textContent=y;$('yearFilter').appendChild(o)});
-['search','yearFilter','distFilter'].forEach(id=>$(id).addEventListener('input',()=>{limit=30;renderList()}));
-$('moreBtn').onclick=()=>{limit+=50;renderList()};
+['search','yearFilter','distFilter'].forEach(id=>$(id).addEventListener('input',()=>{page=1;renderList()}));
+$('pageSize').onchange=()=>{pageSize=Number($('pageSize').value);page=1;renderList()};
+$('prevPage').onclick=()=>{if(page>1){page--;renderList()}};
+$('nextPage').onclick=()=>{page++;renderList()};
 $('addBtn').onclick=()=>$('addDialog').showModal();
 $('addForm').addEventListener('submit',e=>{
  if(e.submitter&&e.submitter.value==='cancel')return;
  const fd=new FormData(e.target);
  if(!fd.get('name')||!fd.get('date')||!(Number(fd.get('km'))>0)||!/^\d+:\d{2}(:\d{2})?$/.test(String(fd.get('time')))){e.preventDefault();alert('Preencha nome, data, distância e tempo para salvar.');return;}const parts=String(fd.get('time')).split(':').map(Number);const secs=parts.length===3?parts[0]*3600+parts[1]*60+parts[2]:parts[0]*60+parts[1];
  manual.unshift({d:fd.get('date')+'T06:00:00',name:fd.get('name'),kind:fd.get('kind'),city:fd.get('city'),uf:fd.get('uf'),country:fd.get('country'),km:Number(fd.get('km')),s:secs,pace:secs/Number(fd.get('km')),climb:0,hr:null,featured:!!fd.get('featured')});
- localStorage.setItem('perfilCorridaManual',JSON.stringify(manual));limit=30;render();alert('Salvo! Lista, recordes, semana/ano e mapa foram recalculados.');
+ localStorage.setItem('perfilCorridaManual',JSON.stringify(manual));page=1;render();alert('Salvo! Lista, recordes, semana/ano e mapa foram recalculados.');
 });
 const profile=Object.assign({tagline:'🏃 De 106 kg a maratonista',name:'Jackson Borges',age:47,city:'Salvador/BA',category:'M45–49',coach:'',since:2021,instagram:'@tenisderuaoficial',story:'Em 2019 fiz uma única corrida, presenteada pela empresa que patrocinava a prova — foi a partir daí que conheci esse universo da corrida de rua amadora — sem registro e sem contar para a minha história. Comecei a correr de verdade depois da pandemia, já depois dos 40 e pesando 106 kg: minha primeira corrida foi em 4 de julho de 2021, 5,14 km em 43:18, pace 8:25/km. De treino em treino, cheguei aos 10 km, à meia-maratona, à maratona e a duas São Silvestres seguidas. Hoje corro para mostrar que adulto ocupado, acima do peso ou sedentário também pode sair do zero e chegar aos primeiros 5 km sem vergonha do pace.'},JSON.parse(localStorage.getItem('perfilCorridaProfile')||'{}'));
 function applyProfile(){$('pTagline').textContent=profile.tagline;$('pName').textContent=profile.name;
