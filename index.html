@@ -36,11 +36,11 @@ dialog{background:var(--card);color:var(--text);border:1px solid var(--line);bor
 
 <section class="grid2">
  <article class="card"><h2>Minha história</h2><p class="note" id="pStory">Em 2019 fiz uma única corrida, presenteada pela empresa que patrocinava a prova — foi a partir daí que conheci esse universo da corrida de rua amadora — sem registro e sem contar para a minha história. Comecei a correr de verdade depois da pandemia, já depois dos 40 e pesando 106 kg: minha primeira corrida foi em 4 de julho de 2021, 5,14 km em 43:18, pace 8:25/km. De treino em treino, cheguei aos 10 km, à meia-maratona, à maratona e a duas São Silvestres seguidas. Hoje corro para mostrar que adulto ocupado, acima do peso ou sedentário também pode sair do zero e chegar aos primeiros 5 km sem vergonha do pace.</p></article>
- <article class="card"><h2>Semana · mês · ano</h2><div id="periods"></div><p class="note">Atualiza automaticamente ao incluir uma nova prova ou treino. A integração com o Garmin entra na versão final.</p></article>
+ <article class="card"><h2>Semana · mês · ano</h2><div id="periods"></div></article>
 </section>
 
 <section class="grid2">
- <article class="card"><h2>🏆 Recordes pessoais</h2><div id="records"></div><p class="note">1 km e 1 milha: trecho mais rápido dentro de um treino, calculado dos GPX com filtro contra erro de GPS. Demais distâncias: melhor atividade próxima da distância no histórico.</p></article>
+ <article class="card"><h2>🏆 Recordes pessoais</h2><div id="records"></div></article>
  <article class="card"><h2>📈 Km por ano</h2><div id="years"></div><p class="note">Histórico completo desde a primeira corrida de verdade: 04/07/2021, 5,14 km em 43:18, pace 8:25/km.</p></article>
 </section>
 
@@ -51,10 +51,10 @@ dialog{background:var(--card);color:var(--text);border:1px solid var(--line);bor
  <div class="stat featured"><span>São Silvestre 2025 · São Paulo/SP</span><b>1:32:26</b><span>15 km oficial · pace 6:10/km</span></div>
 </div></section>
 
-<section class="card"><h2>🗺️ Onde já corri</h2><div class="map" id="places"></div><p class="note">Extraído dos 837 arquivos GPX importados: 6 estados brasileiros e 2 países. Só cidade/estado/país aparecem — nunca o traçado exato.</p></section>
+<section class="card"><h2>🗺️ Onde já corri</h2><div class="map" id="places"></div></section>
 
-<section class="card" id="healthPanel" style="display:none"><h2>❤️ Minha saúde <small style="color:#93a7c9">(privado, só você vê)</small></h2>
-<div class="grid" id="healthStats"></div><p class="note" id="healthNote"></p></section>
+<section class="card" id="healthPanel" style="display:none"><h2>❤️ Minha saúde <small id="healthVisibility" style="color:#93a7c9"></small></h2>
+<div class="grid" id="healthStats"></div></section>
 <section class="card"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><h2>Todas as corridas</h2><button id="addBtn">＋ Nova prova / treino</button></div>
 <div class="controls"><input id="search" placeholder="Buscar por nome ou data" autocomplete="off" name="busca-corrida"><select id="yearFilter"><option value="">Todos os anos</option></select><select id="distFilter"><option value="">Todas as distâncias</option><option value="5">Até 5 km</option><option value="10">5–10 km</option><option value="21">10–21 km</option><option value="42">Acima de 21 km</option></select><button class="secondary" id="moreBtn">Mostrar mais</button></div>
 <div class="race race-head"><div>Data</div><div>Prova/Treino</div><div>Distância</div><div class="hide">Tempo</div><div class="hide" style="text-align:center">Pace</div></div><div id="raceList"></div><p class="note" id="countNote"></p></section>
@@ -67,6 +67,7 @@ dialog{background:var(--card);color:var(--text);border:1px solid var(--line);bor
 <button class="btn" style="background:#223656" id="bgBtn">🎨 Fundo da página</button>
 <button class="btn" style="background:#223656" id="accountBtn">👤 Minha conta</button>
 <button class="btn" style="background:#223656" id="garminBtn">⌚ Garmin e saúde</button>
+<button class="btn" style="background:#223656" id="installBtn">📲 Instalar app</button>
 <p class="note" id="accountStatus">Sem conta conectada: os dados ficam só neste aparelho.</p>
 <button type="button" class="secondary" onclick="document.getElementById('settingsDialog').close()">Fechar</button>
 </div></dialog>
@@ -85,6 +86,7 @@ dialog{background:var(--card);color:var(--text);border:1px solid var(--line);bor
 <p class="note">Cole sua chave pessoal do Garmin uma única vez. Ela fica guardada no servidor, nunca aparece na página. Corridas entram a partir da data abaixo; a saúde traz todo o histórico e fica <b>privada</b>, só você vê.</p>
 <div class="form"><label class="full">Chave pessoal do Garmin<input id="garminKey" type="password" autocomplete="off" placeholder="Cole a chave aqui"></label>
 <label>Corridas a partir de<input id="garminFrom" type="date" value="2027-01-01"></label></div>
+<label style="display:flex;gap:10px;align-items:center;margin-top:14px"><input type="checkbox" id="healthPublic" style="width:auto"> Mostrar minha saúde publicamente na página</label>
 <p class="note" id="garminMsg"></p>
 <p style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
 <button type="button" class="secondary" onclick="document.getElementById('garminDialog').close()">Fechar</button>
@@ -293,8 +295,8 @@ $('garminSync').onclick=async()=>{try{$('garminMsg').textContent='Sincronizando.
  await loadCloud();await loadHealth();
 }catch(e){$('garminMsg').textContent='Não sincronizou: '+e.message}};
 async function loadHealth(){
- if(!sb||!currentUser)return;
- const {data,error}=await sb.from('corrida_health_daily').select('*').eq('user_id',currentUser.id).order('day',{ascending:false}).limit(365);
+ if(!sb)return;
+ const {data,error}=await sb.from('corrida_health_daily').select('*').order('day',{ascending:false}).limit(365);
  if(error||!data||!data.length)return;
  const recent=data.slice(0,30);const avg=k=>{const v=recent.map(d=>d[k]).filter(x=>x!=null&&Number(x)>0);return v.length?Math.round(v.reduce((a,b)=>a+Number(b),0)/v.length):null};
  const last=data[0];
@@ -321,10 +323,31 @@ async function loadHealth(){
    <div style="display:flex;margin-top:5px;font-size:.7rem;color:#93a7c9;text-align:center">
    <div style="flex:1">Fraco<br>&lt;31</div><div style="flex:1">Regular<br>31–34</div><div style="flex:1">Bom<br>35–38</div><div style="flex:1">Excelente<br>39–43</div><div style="flex:1">Superior<br>44+</div></div></div></div>`);
  }
- $('healthNote').textContent='Último dia sincronizado: '+new Date(last.day+'T12:00').toLocaleDateString('pt-BR')+'. Nada daqui aparece para visitantes.';
+
  $('healthPanel').style.display='';
 }
-refreshAccount().then(async()=>{await loadHealth();
+
+let deferredInstall=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;});
+$('installBtn').onclick=async()=>{
+ if(deferredInstall){deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;}
+ else alert('Para instalar: no Android/Chrome, toque nos três pontinhos do navegador e escolha "Instalar app" ou "Adicionar à tela inicial". No iPhone/Safari: Compartilhar → Adicionar à Tela de Início.');
+};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+async function loadHealthVisibility(){
+ const {data}=await sb.from('corrida_profiles').select('health_public').limit(1).maybeSingle();
+ const pub=!!data?.health_public;
+ $('healthPublic').checked=pub;
+ $('healthVisibility').textContent=pub?'(público)':(currentUser?'(privado, só você vê)':'');
+ return pub;
+}
+$('healthPublic').onchange=async()=>{
+ if(!currentUser){alert('Faça login primeiro');$('healthPublic').checked=false;return;}
+ const {error}=await sb.from('corrida_profiles').update({health_public:$('healthPublic').checked}).eq('id',currentUser.id);
+ $('garminMsg').textContent=error?('Não salvou: '+error.message):($('healthPublic').checked?'✅ Saúde pública: visitantes veem o painel.':'✅ Saúde privada: só você vê.');
+ loadHealthVisibility();
+};
+refreshAccount().then(async()=>{await loadHealthVisibility();await loadHealth();
  const last=Number(localStorage.getItem('garminLastSync')||0);
  if(currentUser&&Date.now()-last>6*3600*1000){try{await garminCall({action:'sync'});
  localStorage.setItem('garminLastSync',String(Date.now()));await loadCloud();await loadHealth();}catch(e){}}
