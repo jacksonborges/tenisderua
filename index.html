@@ -122,7 +122,7 @@ function nameFor(a){
  if(a.km>=4.5&&a.km<=5.5)return 'Corrida 5K';
  return 'Treino de corrida';
 }
-let cloud=[];function all(){const seen=new Set([...manual,...BASE].map(a=>a.d.slice(0,16)+'|'+a.km));const extra=cloud.filter(a=>!seen.has(a.d.slice(0,16)+'|'+a.km));return [...manual,...extra,...BASE].sort((a,b)=>b.d.localeCompare(a.d))}
+let cloud=[];function all(){const base=cloud.length>50?cloud:BASE;const seen=new Set(base.map(a=>a.d.slice(0,16)+'|'+a.km));const extra=manual.filter(a=>!seen.has(a.d.slice(0,16)+'|'+a.km));return [...extra,...base].sort((a,b)=>b.d.localeCompare(a.d))}
 function totals(list){return {n:list.length,km:list.reduce((s,a)=>s+a.km,0),s:list.reduce((s,a)=>s+a.s,0),climb:list.reduce((s,a)=>s+(a.climb||0),0)}}
 function record(list,target,lo,hi){const c=list.filter(a=>a.km>=lo&&a.km<=hi);return c.length?c.reduce((best,a)=>(a.s/a.km)<(best.s/best.km)?a:best):null}
 function render(){
@@ -243,7 +243,7 @@ async function loadCloud(){
  if(!sb||!currentUser)return;
  const {data,error}=await sb.from('corrida_activities').select('*').eq('user_id',currentUser.id).order('started_at',{ascending:false}).limit(2000);
  if(error){console.warn(error);return}
- cloud=(data||[]).filter(a=>Number(a.distance_km)>0).map(a=>({d:String(a.started_at).slice(0,19),km:Number(a.distance_km),s:Number(a.duration_s??a.duration_seconds??0),climb:Number(a.climb_m??a.elevation_m??0),hr:a.avg_hr,name:a.name,city:a.city,uf:a.uf,country:a.country,kind:a.kind,featured:a.featured}));
+ cloud=(data||[]).filter(a=>Number(a.distance_km)>0).map(a=>({d:new Date(a.started_at).toLocaleString('sv-SE',{timeZone:'America/Sao_Paulo'}).replace(' ','T'),km:Number(a.distance_km),s:Number(a.duration_s??a.duration_seconds??0),climb:Number(a.climb_m??a.elevation_m??0),hr:a.avg_hr,name:a.name,city:a.city,uf:a.uf,country:a.country,kind:a.kind,featured:a.featured}));
  render();
 }
 async function refreshAccount(){
