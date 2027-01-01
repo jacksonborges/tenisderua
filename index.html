@@ -296,7 +296,7 @@ async function loadHealth(){
  if(!sb||!currentUser)return;
  const {data,error}=await sb.from('corrida_health_daily').select('*').eq('user_id',currentUser.id).order('day',{ascending:false}).limit(365);
  if(error||!data||!data.length)return;
- const recent=data.slice(0,30);const avg=k=>{const v=recent.map(d=>d[k]).filter(x=>x!=null);return v.length?Math.round(v.reduce((a,b)=>a+Number(b),0)/v.length):null};
+ const recent=data.slice(0,30);const avg=k=>{const v=recent.map(d=>d[k]).filter(x=>x!=null&&Number(x)>0);return v.length?Math.round(v.reduce((a,b)=>a+Number(b),0)/v.length):null};
  const last=data[0];
  const cards=[['Passos (média 30d)',avg('steps')?.toLocaleString('pt-BR')],['Sono (média)',avg('sleep_seconds')?(avg('sleep_seconds')/3600).toFixed(1).replace('.',',')+' h':null],
  ['FC repouso (média)',avg('resting_hr')?avg('resting_hr')+' bpm':null],['Body Battery (último)',last.body_battery],['Estresse (média)',avg('stress')],['Pontuação do sono',avg('sleep_score')],['VO2 máximo',(()=>{const v=data.find(d=>d.vo2max!=null);return v?Number(v.vo2max).toFixed(1).replace('.',','):null})()],['Idade fitness',(()=>{const v=data.find(d=>d.fitness_age!=null);return v?Math.round(v.fitness_age)+' anos':null})()]];
