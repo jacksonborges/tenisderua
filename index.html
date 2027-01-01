@@ -75,6 +75,7 @@ dialog{background:var(--card);color:var(--text);border:1px solid var(--line);bor
 <p style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
 <button type="button" class="secondary" onclick="document.getElementById('accountDialog').close()">Fechar</button>
 <button type="button" class="secondary" id="accLogout" style="display:none">Sair</button>
+<button type="button" id="accGoogle" style="background:#fff;color:#111">Entrar com Google</button>
 <button type="button" id="accSignup">Criar conta</button>
 <button type="button" id="accLogin">Entrar</button></p></dialog>
 <dialog id="bgDialog"><h2>Escolha o fundo da sua página</h2><p class="note">Imagens prontas para personalizar. Toque em uma para aplicar na hora.</p><div class="bg-grid" id="bgGrid"></div>
@@ -255,11 +256,12 @@ async function refreshAccount(){
 }
 $('accountBtn').onclick=()=>{$('settingsDialog').close();$('accountDialog').showModal();};
 $('accLogin').onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:$('accEmail').value.trim(),password:$('accPass').value});
- $('accMsg').textContent=error?('Não entrou: '+error.message):'Entrou! Carregando seus dados...';if(!error){await refreshAccount();$('accountDialog').close();}};
+ $('accMsg').textContent=error?('Não entrou. Se ainda não criou a conta, toque em Criar conta primeiro. ('+error.message+')'):'Entrou! Carregando seus dados...';if(!error){await refreshAccount();$('accountDialog').close();}};
 $('accSignup').onclick=async()=>{const {data,error}=await sb.auth.signUp({email:$('accEmail').value.trim(),password:$('accPass').value});
  if(error){$('accMsg').textContent='Não criou: '+error.message;return}
  $('accMsg').textContent=data.session?'Conta criada e conectada!':'Conta criada. Confirme pelo e-mail e depois toque em Entrar.';
  await refreshAccount();if(data.session)$('accountDialog').close();};
+$('accGoogle').onclick=async()=>{const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error)$('accMsg').textContent='Google não abriu: '+error.message+' (provedor Google ainda não ativado no Supabase)';};
 $('accLogout').onclick=async()=>{await sb.auth.signOut();cloud=[];render();await refreshAccount();$('accountDialog').close();};
 refreshAccount();
 </script>
