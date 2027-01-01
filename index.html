@@ -33,6 +33,12 @@ dialog{background:var(--card);color:var(--text);border:1px solid var(--line);bor
  .controls{grid-template-columns:1fr}
  .badges{display:flex;flex-wrap:wrap;gap:8px}
 }
+
+@media(max-width:760px){
+ #addBtn{width:100%;margin-bottom:12px}
+ #settingsDialog #accountStatus{grid-column:1/-1;margin:2px 0}
+ #settingsDialog .secondary{grid-column:1/-1;width:100%;padding:14px 6px}
+}
 </style></head><body><main class="wrap">
 <div class="toprow"><div class="brandbar"><img src="logo.png" alt="Tênis de Rua"></div>
 <section class="hero">
@@ -340,6 +346,8 @@ async function loadHealth(){
 }
 
 let deferredInstall=null;
+if(window.matchMedia('(display-mode: standalone)').matches||navigator.standalone)$('installBtn').style.display='none';
+window.addEventListener('appinstalled',()=>$('installBtn').style.display='none');
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;});
 $('installBtn').onclick=async()=>{
  if(deferredInstall){deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;}
