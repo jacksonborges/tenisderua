@@ -21,6 +21,18 @@ dialog{background:var(--card);color:var(--text);border:1px solid var(--line);bor
 .bg-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.bg-opt{height:86px;border-radius:14px;border:2px solid var(--line);cursor:pointer;color:#fff;font-weight:800;display:flex;align-items:flex-end;padding:10px;text-shadow:0 1px 4px #000}.bg-opt.sel{border-color:var(--accent2);outline:2px solid var(--accent2)}
 @media(max-width:760px){.bg-grid{grid-template-columns:repeat(2,1fr)}}
 .toprow{display:grid;grid-template-columns:230px 1fr;gap:18px;align-items:center}.brandbar{display:grid;place-items:center}.brandbar img{width:100%;max-width:230px;height:auto;display:block;filter:drop-shadow(0 6px 18px rgba(0,0,0,.35))}@media(max-width:760px){.toprow{grid-template-columns:1fr}.brandbar{justify-items:start}.brandbar img{max-width:170px}}
+
+@media(max-width:760px){
+ .btn{width:100%;text-align:center;box-sizing:border-box}
+ .hero p{display:grid;grid-template-columns:1fr;gap:10px}
+ #settingsDialog>div{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+ #settingsDialog .btn{margin:0;padding:14px 6px;font-size:.92rem}
+ dialog{width:calc(100vw - 28px);max-width:520px;box-sizing:border-box}
+ dialog p[style*="justify-content:flex-end"]{display:grid!important;grid-template-columns:1fr 1fr;gap:10px}
+ dialog p[style*="justify-content:flex-end"] button{width:100%}
+ .controls{grid-template-columns:1fr}
+ .badges{display:flex;flex-wrap:wrap;gap:8px}
+}
 </style></head><body><main class="wrap">
 <div class="toprow"><div class="brandbar"><img src="logo.png" alt="Tênis de Rua"></div>
 <section class="hero">
@@ -153,7 +165,7 @@ function render(){
  $('years').innerHTML=Object.entries(years).sort().map(([y,km])=>`<div class="bar-row"><b>${y}</b><div class="bar"><i style="width:${km/max*100}%"></i></div><span>${fmtKm(km)}</span></div>`).join('');
  const places=new Map([['BA · Bahia','792 corridas · Salvador, Camaçari, Lauro de Freitas e região'],['AL · Alagoas','2 corridas · Maceió · out/2023'],['SC · Santa Catarina','2 corridas · Penha e Balneário Camboriú · out–nov/2024'],['SE · Sergipe','2 corridas · Aracaju · jan/2025'],['SP · São Paulo','2 corridas · São Silvestre 2025 e 2026'],['CE · Ceará','2 corridas · Fortaleza · out–nov/2026'],['🇨🇱 Chile','1 treino · Santiago · 05/01/2026 · 10,32 km em 59:18']]);
  manual.forEach(a=>{if(a.uf)places.set(a.uf.toUpperCase()+' · '+(a.city||'Nova cidade'),a.name);});
- $('places').innerHTML=[...places].map(([a,b])=>`<div class="place"><b>${a}</b><div class="note">${b}</div></div>`).join('')+`<div class="place"><b>🇧🇷 Brasil · 🇨🇱 Chile</b><div class="note">6 estados e 2 países onde já corri. Lugares novos entram automaticamente pelo cadastro/Garmin.</div></div>`;
+ $('places').innerHTML=[...places].map(([a,b])=>`<div class="place"><b>${a}</b><div class="note">${b}</div></div>`).join('')+`<div class="place"><b>🇧🇷 Brasil · 🇨🇱 Chile</b><div class="note">6 estados e 2 países onde já corri.</div></div>`;
  renderList(list);
 }
 function renderList(list=all()){
