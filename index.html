@@ -63,8 +63,20 @@ dialog{background:var(--card);color:var(--text);border:1px solid var(--line);bor
 <label class="btn" style="background:#223656;cursor:pointer;text-align:center">📷 Trocar foto<input id="photoInput" type="file" accept="image/*" hidden></label>
 <button class="btn" style="background:#223656" id="editProfileBtn">✏️ Editar perfil</button>
 <button class="btn" style="background:#223656" id="bgBtn">🎨 Fundo da página</button>
+<button class="btn" style="background:#223656" id="accountBtn">👤 Minha conta</button>
+<p class="note" id="accountStatus">Sem conta conectada: os dados ficam só neste aparelho.</p>
 <button type="button" class="secondary" onclick="document.getElementById('settingsDialog').close()">Fechar</button>
 </div></dialog>
+<dialog id="accountDialog"><h2>👤 Minha conta Tênis de Rua</h2>
+<p class="note">Com a conta, suas corridas e seu perfil ficam salvos no servidor e aparecem em qualquer aparelho. Dados de saúde do Garmin ficam privados, só você vê.</p>
+<div class="form"><label class="full">E-mail<input id="accEmail" type="email" autocomplete="email"></label>
+<label class="full">Senha<input id="accPass" type="password" autocomplete="current-password"></label></div>
+<p class="note" id="accMsg"></p>
+<p style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
+<button type="button" class="secondary" onclick="document.getElementById('accountDialog').close()">Fechar</button>
+<button type="button" class="secondary" id="accLogout" style="display:none">Sair</button>
+<button type="button" id="accSignup">Criar conta</button>
+<button type="button" id="accLogin">Entrar</button></p></dialog>
 <dialog id="bgDialog"><h2>Escolha o fundo da sua página</h2><p class="note">Imagens prontas para personalizar. Toque em uma para aplicar na hora.</p><div class="bg-grid" id="bgGrid"></div>
 <p style="margin-top:14px"><label class="btn" style="cursor:pointer">📷 Enviar minha foto de fundo<input id="bgUpload" type="file" accept="image/*" hidden></label>
 <button type="button" class="secondary" id="bgRemove" style="display:none">Remover minha foto</button></p>
@@ -109,7 +121,7 @@ function nameFor(a){
  if(a.km>=4.5&&a.km<=5.5)return 'Corrida 5K';
  return 'Treino de corrida';
 }
-function all(){return [...manual,...BASE].sort((a,b)=>b.d.localeCompare(a.d))}
+let cloud=[];function all(){const seen=new Set([...manual,...BASE].map(a=>a.d.slice(0,16)+'|'+a.km));const extra=cloud.filter(a=>!seen.has(a.d.slice(0,16)+'|'+a.km));return [...manual,...extra,...BASE].sort((a,b)=>b.d.localeCompare(a.d))}
 function totals(list){return {n:list.length,km:list.reduce((s,a)=>s+a.km,0),s:list.reduce((s,a)=>s+a.s,0),climb:list.reduce((s,a)=>s+(a.climb||0),0)}}
 function record(list,target,lo,hi){const c=list.filter(a=>a.km>=lo&&a.km<=hi);return c.length?c.reduce((best,a)=>(a.s/a.km)<(best.s/best.km)?a:best):null}
 function render(){
@@ -215,4 +227,40 @@ $('photoInput').addEventListener('change',e=>{const f=e.target.files[0];if(!f)re
  const data=c.toDataURL('image/jpeg',.85);try{localStorage.setItem('perfilCorridaPhoto',data)}catch(err){}
  const img=$('photoImg');img.src=data;img.style.display='block';$('photoBox').querySelector('span').style.display='none'};im.src=url;});
 render();
-</script></body></html>
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SB_URL='https://djernwqzdqvcchnabvil.supabase.co';
+const SB_KEY='sb_publishable_A7E1RxP2h0DJD72rXE5tSw_ZOM18hX6';
+let sb=null,currentUser=null;
+try{sb=window.supabase.createClient(SB_URL,SB_KEY)}catch(e){}
+async function ensureProfile(u){
+ const uname=(u.email.split('@')[0]||'corredor').toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,30)||'corredor';
+ const {data}=await sb.from('corrida_profiles').select('id').eq('id',u.id).maybeSingle();
+ if(!data){await sb.from('corrida_profiles').insert({id:u.id,username:uname,name:profile.name,tagline:profile.tagline,age:profile.age,city:profile.city,category:profile.category,coach:profile.coach||null,since_year:profile.since,instagram:profile.instagram,story:profile.story,is_public:true});}
+}
+async function loadCloud(){
+ if(!sb||!currentUser)return;
+ const {data,error}=await sb.from('corrida_activities').select('*').eq('user_id',currentUser.id).order('started_at',{ascending:false}).limit(2000);
+ if(error){console.warn(error);return}
+ cloud=(data||[]).map(a=>({d:String(a.started_at).slice(0,19),km:Number(a.distance_km),s:a.duration_seconds,climb:Number(a.elevation_m||0),hr:a.avg_hr,name:a.name,city:a.city,uf:a.uf,country:a.country,kind:a.kind,featured:a.featured}));
+ render();
+}
+async function refreshAccount(){
+ if(!sb)return;
+ const {data}=await sb.auth.getSession();
+ currentUser=data.session?data.session.user:null;
+ $('accountStatus').textContent=currentUser?('Conectado como '+currentUser.email+' — dados salvos no servidor.'):'Sem conta conectada: os dados ficam só neste aparelho.';
+ $('accLogout').style.display=currentUser?'':'none';
+ if(currentUser){await ensureProfile(currentUser);await loadCloud();}
+}
+$('accountBtn').onclick=()=>{$('settingsDialog').close();$('accountDialog').showModal();};
+$('accLogin').onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:$('accEmail').value.trim(),password:$('accPass').value});
+ $('accMsg').textContent=error?('Não entrou: '+error.message):'Entrou! Carregando seus dados...';if(!error){await refreshAccount();$('accountDialog').close();}};
+$('accSignup').onclick=async()=>{const {data,error}=await sb.auth.signUp({email:$('accEmail').value.trim(),password:$('accPass').value});
+ if(error){$('accMsg').textContent='Não criou: '+error.message;return}
+ $('accMsg').textContent=data.session?'Conta criada e conectada!':'Conta criada. Confirme pelo e-mail e depois toque em Entrar.';
+ await refreshAccount();if(data.session)$('accountDialog').close();};
+$('accLogout').onclick=async()=>{await sb.auth.signOut();cloud=[];render();await refreshAccount();$('accountDialog').close();};
+refreshAccount();
+</script>
+</body></html>
