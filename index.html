@@ -289,7 +289,7 @@ $('garminConnect').onclick=async()=>{try{$('garminMsg').textContent='Conectando.
  $('garminKey').value='';$('garminMsg').textContent='✅ '+r.message+'. Agora toque em Sincronizar agora.';
 }catch(e){$('garminMsg').textContent='Não conectou: '+e.message}};
 $('garminSync').onclick=async()=>{try{$('garminMsg').textContent='Sincronizando... pode levar um minuto.';
- const r=await garminCall({action:'sync'});$('garminMsg').textContent='✅ '+r.message;
+ const r=await garminCall({action:'sync'});localStorage.setItem('garminLastSync',String(Date.now()));$('garminMsg').textContent='✅ '+r.message;
  await loadCloud();await loadHealth();
 }catch(e){$('garminMsg').textContent='Não sincronizou: '+e.message}};
 async function loadHealth(){
@@ -299,11 +299,35 @@ async function loadHealth(){
  const recent=data.slice(0,30);const avg=k=>{const v=recent.map(d=>d[k]).filter(x=>x!=null&&Number(x)>0);return v.length?Math.round(v.reduce((a,b)=>a+Number(b),0)/v.length):null};
  const last=data[0];
  const cards=[['Passos (média 30d)',avg('steps')?.toLocaleString('pt-BR')],['Sono (média)',avg('sleep_seconds')?(avg('sleep_seconds')/3600).toFixed(1).replace('.',',')+' h':null],
- ['FC repouso (média)',avg('resting_hr')?avg('resting_hr')+' bpm':null],['Body Battery (último)',last.body_battery],['Estresse (média)',avg('stress')],['Pontuação do sono',avg('sleep_score')],['VO2 máximo',(()=>{const v=data.find(d=>d.vo2max!=null);return v?Number(v.vo2max).toFixed(1).replace('.',','):null})()],['Idade fitness',(()=>{const v=data.find(d=>d.fitness_age!=null);return v?Math.round(v.fitness_age)+' anos':null})()]];
+ ['FC repouso (média)',avg('resting_hr')?avg('resting_hr')+' bpm':null],['Body Battery (último)',last.body_battery],['Estresse (média)',avg('stress')],['Pontuação do sono',avg('sleep_score')],['Idade fitness',(()=>{const v=data.find(d=>d.fitness_age!=null);return v?Math.round(v.fitness_age)+' anos':null})()]];
  $('healthStats').innerHTML=cards.filter(c=>c[1]!=null).map(c=>`<div class="stat"><b>${c[1]}</b><span>${c[0]}</span></div>`).join('');
+
+ const vo2row=data.find(d=>d.vo2max!=null);
+ if(vo2row){const v=Number(vo2row.vo2max);
+  const levels=[[31,'Fraco','#e53935'],[35,'Regular','#fb8c00'],[39,'Bom','#43a047'],[44,'Excelente','#1e88e5'],[1e9,'Superior','#8e24aa']];
+  const idx=levels.findIndex(l=>v<l[0]);const lv=levels[idx];
+  const lo=idx?levels[idx-1][0]:25,hi=idx<4?levels[idx][0]:50;
+  const pos=Math.min(98,Math.max(2,(idx+Math.min(1,Math.max(0,(v-lo)/(hi-lo))))/5*100));
+  $('healthStats').insertAdjacentHTML('beforeend',
+  `<div class="stat" style="grid-column:1/-1;text-align:left">
+   <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap">
+   <b style="color:${lv[2]};font-size:2rem">${v.toFixed(1).replace('.',',')}</b>
+   <span style="background:${lv[2]};color:#fff;font-weight:700;border-radius:999px;padding:3px 14px;font-size:.85rem">${lv[1].toUpperCase()}</span>
+   <span>VO2 máximo</span></div>
+   <div style="position:relative;margin-top:22px">
+   <div style="position:absolute;left:${pos}%;top:-17px;transform:translateX(-50%);color:#fff">▼</div>
+   <div style="display:flex;height:14px;border-radius:7px;overflow:hidden">
+   ${levels.map(l=>`<div style="flex:1;background:${l[2]}"></div>`).join('')}</div>
+   <div style="display:flex;margin-top:5px;font-size:.7rem;color:#93a7c9;text-align:center">
+   <div style="flex:1">Fraco<br>&lt;31</div><div style="flex:1">Regular<br>31–34</div><div style="flex:1">Bom<br>35–38</div><div style="flex:1">Excelente<br>39–43</div><div style="flex:1">Superior<br>44+</div></div></div></div>`);
+ }
  $('healthNote').textContent='Último dia sincronizado: '+new Date(last.day+'T12:00').toLocaleDateString('pt-BR')+'. Nada daqui aparece para visitantes.';
  $('healthPanel').style.display='';
 }
-refreshAccount().then(loadHealth);
+refreshAccount().then(async()=>{await loadHealth();
+ const last=Number(localStorage.getItem('garminLastSync')||0);
+ if(currentUser&&Date.now()-last>6*3600*1000){try{await garminCall({action:'sync'});
+ localStorage.setItem('garminLastSync',String(Date.now()));await loadCloud();await loadHealth();}catch(e){}}
+});
 </script>
 </body></html>
