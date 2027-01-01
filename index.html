@@ -53,6 +53,8 @@ dialog{background:var(--card);color:var(--text);border:1px solid var(--line);bor
 
 <section class="card"><h2>🗺️ Onde já corri</h2><div class="map" id="places"></div><p class="note">Extraído dos 837 arquivos GPX importados: 6 estados brasileiros e 2 países. Só cidade/estado/país aparecem — nunca o traçado exato.</p></section>
 
+<section class="card" id="healthPanel" style="display:none"><h2>❤️ Minha saúde <small style="color:#93a7c9">(privado, só você vê)</small></h2>
+<div class="grid" id="healthStats"></div><p class="note" id="healthNote"></p></section>
 <section class="card"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><h2>Todas as corridas</h2><button id="addBtn">＋ Nova prova / treino</button></div>
 <div class="controls"><input id="search" placeholder="Buscar por nome ou data" autocomplete="off" name="busca-corrida"><select id="yearFilter"><option value="">Todos os anos</option></select><select id="distFilter"><option value="">Todas as distâncias</option><option value="5">Até 5 km</option><option value="10">5–10 km</option><option value="21">10–21 km</option><option value="42">Acima de 21 km</option></select><button class="secondary" id="moreBtn">Mostrar mais</button></div>
 <div class="race race-head"><div>Data</div><div>Prova/Treino</div><div>Distância</div><div class="hide">Tempo</div><div class="hide" style="text-align:center">Pace</div></div><div id="raceList"></div><p class="note" id="countNote"></p></section>
@@ -64,6 +66,7 @@ dialog{background:var(--card);color:var(--text);border:1px solid var(--line);bor
 <button class="btn" style="background:#223656" id="editProfileBtn">✏️ Editar perfil</button>
 <button class="btn" style="background:#223656" id="bgBtn">🎨 Fundo da página</button>
 <button class="btn" style="background:#223656" id="accountBtn">👤 Minha conta</button>
+<button class="btn" style="background:#223656" id="garminBtn">⌚ Garmin e saúde</button>
 <p class="note" id="accountStatus">Sem conta conectada: os dados ficam só neste aparelho.</p>
 <button type="button" class="secondary" onclick="document.getElementById('settingsDialog').close()">Fechar</button>
 </div></dialog>
@@ -78,6 +81,15 @@ dialog{background:var(--card);color:var(--text);border:1px solid var(--line);bor
 <button type="button" id="accGoogle" style="background:#fff;color:#111">Entrar com Google</button>
 <button type="button" id="accSignup">Criar conta</button>
 <button type="button" id="accLogin">Entrar</button></p></dialog>
+<dialog id="garminDialog"><h2>⌚ Garmin e saúde</h2>
+<p class="note">Cole sua chave pessoal do Garmin uma única vez. Ela fica guardada no servidor, nunca aparece na página. Corridas entram a partir da data abaixo; a saúde traz todo o histórico e fica <b>privada</b>, só você vê.</p>
+<div class="form"><label class="full">Chave pessoal do Garmin<input id="garminKey" type="password" autocomplete="off" placeholder="Cole a chave aqui"></label>
+<label>Corridas a partir de<input id="garminFrom" type="date" value="2027-01-01"></label></div>
+<p class="note" id="garminMsg"></p>
+<p style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
+<button type="button" class="secondary" onclick="document.getElementById('garminDialog').close()">Fechar</button>
+<button type="button" class="secondary" id="garminConnect">Conectar</button>
+<button type="button" id="garminSync">Sincronizar agora</button></p></dialog>
 <dialog id="bgDialog"><h2>Escolha o fundo da sua página</h2><p class="note">Imagens prontas para personalizar. Toque em uma para aplicar na hora.</p><div class="bg-grid" id="bgGrid"></div>
 <p style="margin-top:14px"><label class="btn" style="cursor:pointer">📷 Enviar minha foto de fundo<input id="bgUpload" type="file" accept="image/*" hidden></label>
 <button type="button" class="secondary" id="bgRemove" style="display:none">Remover minha foto</button></p>
@@ -264,6 +276,34 @@ $('accSignup').onclick=async()=>{const {data,error}=await sb.auth.signUp({email:
 $('accGoogle').onclick=async()=>{const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error)$('accMsg').textContent='Google não abriu: '+error.message+' (provedor Google ainda não ativado no Supabase)';};
 $('accLogout').onclick=async()=>{await sb.auth.signOut();cloud=[];render();await refreshAccount();$('accountDialog').close();};
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',()=>{if($('search').value.includes('@'))$('search').value='';renderList();}));
-refreshAccount();
+
+async function garminCall(payload){
+ const {data,error}=await sb.functions.invoke('garmin-sync',{body:payload});
+ if(error)throw new Error(error.message||'Erro na função garmin-sync');
+ if(data&&data.error)throw new Error(data.error);
+ return data;
+}
+$('garminBtn').onclick=()=>{$('settingsDialog').close();$('garminDialog').showModal();};
+$('garminConnect').onclick=async()=>{try{$('garminMsg').textContent='Conectando...';
+ const r=await garminCall({action:'connect',key:$('garminKey').value.trim(),activitiesFrom:$('garminFrom').value});
+ $('garminKey').value='';$('garminMsg').textContent='✅ '+r.message+'. Agora toque em Sincronizar agora.';
+}catch(e){$('garminMsg').textContent='Não conectou: '+e.message}};
+$('garminSync').onclick=async()=>{try{$('garminMsg').textContent='Sincronizando... pode levar um minuto.';
+ const r=await garminCall({action:'sync'});$('garminMsg').textContent='✅ '+r.message;
+ await loadCloud();await loadHealth();
+}catch(e){$('garminMsg').textContent='Não sincronizou: '+e.message}};
+async function loadHealth(){
+ if(!sb||!currentUser)return;
+ const {data,error}=await sb.from('corrida_health_daily').select('*').eq('user_id',currentUser.id).order('day',{ascending:false}).limit(30);
+ if(error||!data||!data.length)return;
+ const avg=k=>{const v=data.map(d=>d[k]).filter(x=>x!=null);return v.length?Math.round(v.reduce((a,b)=>a+Number(b),0)/v.length):null};
+ const last=data[0];
+ const cards=[['Passos (média 30d)',avg('steps')?.toLocaleString('pt-BR')],['Sono (média)',avg('sleep_seconds')?(avg('sleep_seconds')/3600).toFixed(1).replace('.',',')+' h':null],
+ ['FC repouso (média)',avg('resting_hr')?avg('resting_hr')+' bpm':null],['Body Battery (último)',last.body_battery],['Estresse (média)',avg('stress')],['Pontuação do sono',avg('sleep_score')]];
+ $('healthStats').innerHTML=cards.filter(c=>c[1]!=null).map(c=>`<div class="stat"><b>${c[1]}</b><span>${c[0]}</span></div>`).join('');
+ $('healthNote').textContent='Último dia sincronizado: '+new Date(last.day+'T12:00').toLocaleDateString('pt-BR')+'. Nada daqui aparece para visitantes.';
+ $('healthPanel').style.display='';
+}
+refreshAccount().then(loadHealth);
 </script>
 </body></html>
