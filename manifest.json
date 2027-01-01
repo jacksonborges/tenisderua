@@ -1,7 +1,7 @@
 {
  "name": "Tênis de Rua",
  "short_name": "Tênis de Rua",
- "start_url": ".",
+ "start_url": "/tenisderua/",
  "display": "standalone",
  "background_color": "#0a2540",
  "theme_color": "#0a2540",
@@ -16,5 +16,7 @@
    "sizes": "512x512",
    "type": "image/png"
   }
- ]
+ ],
+ "id": "/tenisderua/",
+ "scope": "/tenisderua/"
 }
