@@ -416,7 +416,7 @@ refreshAccount().then(async()=>{await loadHealthVisibility();await loadHealth();
    <div style="height:8px;background:#223656;border-radius:99px;overflow:hidden;margin-bottom:14px"><div style="width:${Math.round(passo/PASSOS.length*100)}%;height:100%;background:#ff7a1a"></div></div>
    <small class="note">Pergunta ${passo+1} de ${PASSOS.length}</small>
    <h3 style="margin:6px 0 14px">${l}</h3>
-   ${opts.map((o,i)=>`<button data-coach="${k}:${i}" style="${btnStyle(st[k]===i)}">${o}</button>`).join('')}
+   ${opts.map((o,i)=>`<button data-coach="${k}:${i}" style="${btnStyle(false)}">${o}</button>`).join('')}
    ${passo>0?'<button id="coachVoltar" class="secondary" style="background:#223656">← Voltar</button>':''}`;
    el.querySelectorAll('[data-coach]').forEach(b=>b.onclick=()=>{const [kk,v]=b.dataset.coach.split(':');st[kk]=Number(v);localStorage.setItem('coachCheckin',JSON.stringify(st));passo++;render()});
    const vb=$('coachVoltar');if(vb)vb.onclick=()=>{passo--;render()};
