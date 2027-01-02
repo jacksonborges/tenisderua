@@ -324,7 +324,7 @@ $('garminSync').onclick=async()=>{try{$('garminMsg').textContent='Sincronizando.
 async function loadHealth(){
  if(!sb)return;
  const {data,error}=await sb.from('corrida_health_daily').select('*').order('day',{ascending:false}).limit(365);
- if(error||!data||!data.length)return;
+ if(error||!data||!data.length){$('healthPanel').style.display='';$('healthStats').innerHTML='<p class="note">'+(currentUser?'Sem dados de saúde ainda — sincronize o Garmin em ⚙️ Configurações → ⌚ Garmin e saúde.':'Entre na sua conta em ⚙️ Configurações para ver sua saúde do Garmin.')+'</p>';return}
  window.__healthRows=data;window.dispatchEvent(new Event('healthLoaded'));
  const recent=data.slice(0,30);const avg=k=>{const v=recent.map(d=>d[k]).filter(x=>x!=null&&Number(x)>0);return v.length?Math.round(v.reduce((a,b)=>a+Number(b),0)/v.length):null};
  const last=data[0];
@@ -396,7 +396,7 @@ refreshAccount().then(async()=>{await loadHealthVisibility();await loadHealth();
   ['ontem','Treino de ontem',['Descanso','Leve','Forte / longo']]];
  let st=JSON.parse(localStorage.getItem('coachCheckin')||'{}');
  st={sono:2,dor:0,fadiga:1,tempo:1,ontem:1,nivel:1,trilha:2,carinha:'',...st};
- let passo=0,garminInfo='',sugestoes={};
+ let passo=0,garminInfo='',sugestoes={};const hojeStr=new Date().toISOString().slice(0,10);const jaFezHoje=st.dataCheckin===hojeStr;const temPerfil=st.trilha!=null&&st.nivel!=null&&st.perfilSalvo;if(jaFezHoje)passo=PASSOS.length;else if(temPerfil)passo=2;
  function lerGarmin(){const rows=window.__healthRows||[];if(!rows.length)return;const last=rows[0];const hoje=new Date();const dia=new Date(last.day+'T12:00:00');const idade=Math.round((hoje-dia)/86400000);
   const fcRows=rows.slice(0,30).map(d=>d.resting_hr).filter(x=>x>0);const fcMedia=fcRows.length?fcRows.reduce((a,b)=>a+b,0)/fcRows.length:null;
   window.__garminCoach={idade,fc:last.resting_hr,fcMedia,bb:last.body_battery,sonoH:last.sleep_seconds?last.sleep_seconds/3600:null};
@@ -432,7 +432,7 @@ refreshAccount().then(async()=>{await loadHealthVisibility();await loadHealth();
    <h3 style="margin:6px 0 14px">${l}</h3>${k==='sono'&&garminInfo?`<p class="note">${garminInfo}</p>`:''}${sugestoes[k]?`<p class="note">${sugestoes[k]}</p>`:''}${k==='ontem'?`<p class="note">${sugestaoOntem()}</p>`:''}
    ${opts.map((o,i)=>`<button data-coach="${k}:${i}" style="${btnStyle(false)}">${o}</button>`).join('')}
    ${passo>0?'<button id="coachVoltar" class="secondary" style="background:#223656">← Voltar</button>':''}`;
-   el.querySelectorAll('[data-coach]').forEach(b=>b.onclick=()=>{const [kk,v]=b.dataset.coach.split(':');st[kk]=Number(v);localStorage.setItem('coachCheckin',JSON.stringify(st));passo++;render()});
+   el.querySelectorAll('[data-coach]').forEach(b=>b.onclick=()=>{const [kk,v]=b.dataset.coach.split(':');st[kk]=Number(v);if(kk==='trilha'||kk==='nivel')st.perfilSalvo=true;if(passo===PASSOS.length-1)st.dataCheckin=hojeStr;localStorage.setItem('coachCheckin',JSON.stringify(st));passo++;render()});
    const vb=$('coachVoltar');if(vb)vb.onclick=()=>{passo--;render()};
   }else{
    const d=decisao();
@@ -444,7 +444,7 @@ refreshAccount().then(async()=>{await loadHealthVisibility();await loadHealth();
    <p class="note" style="margin-top:12px">Semana do plano: SEG leve · TER descanso · QUA qualidade · QUI descanso · SEX leve · SÁB descanso · DOM longo. Perdeu um dia? O coach reorganiza sem empilhar treino e sem culpa.</p>
    <button id="coachRefazer" style="background:#223656">↺ Refazer check-in</button>`;
    el.querySelectorAll('[data-carinha]').forEach(b=>b.onclick=()=>{st.carinha=b.dataset.carinha;localStorage.setItem('coachCheckin',JSON.stringify(st));render()});
-   $('coachRefazer').onclick=()=>{passo=0;render()};
+   $('coachRefazer').onclick=()=>{passo=st.perfilSalvo?2:0;render()};
   }
  }
  render();
