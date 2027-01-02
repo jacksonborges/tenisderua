@@ -162,7 +162,7 @@ let cloud=[];function all(){const base=cloud.length>50?cloud:BASE;const seen=new
 function totals(list){return {n:list.length,km:list.reduce((s,a)=>s+a.km,0),s:list.reduce((s,a)=>s+a.s,0),climb:list.reduce((s,a)=>s+(a.climb||0),0)}}
 function record(list,target,lo,hi){const c=list.filter(a=>a.km>=lo&&a.km<=hi);return c.length?c.reduce((best,a)=>(a.s/a.km)<(best.s/best.km)?a:best):null}
 function render(){
- const list=all(),t=totals(list),longest=list.reduce((b,a)=>a.km>b.km?a:b,list[0]);
+ const list=all();window.__acts=list;const t=totals(list),longest=list.reduce((b,a)=>a.km>b.km?a:b,list[0]);
  $('badgeRuns').textContent=t.n.toLocaleString('pt-BR')+' corridas';$('badgeKm').textContent=fmtKm(t.km);
  $('topStats').innerHTML=[[t.n,'corridas registradas'],[fmtKm(t.km),'km acumulados'],[fmtTime(t.s),'tempo correndo'],[Math.round(t.climb).toLocaleString('pt-BR')+' m','elevação acumulada']].map(x=>`<div class="stat"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
  const now=new Date(),monday=new Date(now);monday.setDate(now.getDate()-((now.getDay()+6)%7));monday.setHours(0,0,0,0);
@@ -396,12 +396,13 @@ refreshAccount().then(async()=>{await loadHealthVisibility();await loadHealth();
   ['ontem','Treino de ontem',['Descanso','Leve','Forte / longo']]];
  let st=JSON.parse(localStorage.getItem('coachCheckin')||'{}');
  st={sono:2,dor:0,fadiga:1,tempo:1,ontem:1,nivel:1,trilha:2,carinha:'',...st};
- let passo=0,garminInfo='';
+ let passo=0,garminInfo='',sugestoes={};
  function lerGarmin(){const rows=window.__healthRows||[];if(!rows.length)return;const last=rows[0];const hoje=new Date();const dia=new Date(last.day+'T12:00:00');const idade=Math.round((hoje-dia)/86400000);
   const fcRows=rows.slice(0,30).map(d=>d.resting_hr).filter(x=>x>0);const fcMedia=fcRows.length?fcRows.reduce((a,b)=>a+b,0)/fcRows.length:null;
   window.__garminCoach={idade,fc:last.resting_hr,fcMedia,bb:last.body_battery,sonoH:last.sleep_seconds?last.sleep_seconds/3600:null};
   if(idade<=2&&last.sleep_seconds>3600){st.sono=last.sleep_seconds>=7*3600?2:last.sleep_seconds>=5.5*3600?1:0;garminInfo='⌚ Garmin: você dormiu '+(last.sleep_seconds/3600).toFixed(1).replace('.',',')+' h. Confirma ou muda se se sentiu diferente.'}
   else garminInfo='⌚ Sem sono recente no Garmin — responde você mesmo.';
+  if(last.body_battery!=null&&idade<=2){st.fadiga=last.body_battery>=70?0:last.body_battery>=40?1:2;sugestoes.fadiga='⌚ Garmin: Body Battery em '+last.body_battery+'. Confirma ou muda se se sentiu diferente.'}
   render();}
  window.addEventListener('healthLoaded',lerGarmin);
  function decisao(){
@@ -416,6 +417,10 @@ refreshAccount().then(async()=>{await loadHealthVisibility();await loadHealth();
   const g=window.__garminCoach;if(g&&g.idade<=2){if(g.fc&&g.fcMedia&&g.fc>=g.fcMedia+5&&c==='#35d07f'){c='#ffb02e';t='🟡 Corre, mas leve';m+=' · FC de repouso '+g.fc+' bpm, acima da sua média '+Math.round(g.fcMedia)}if(g.bb!=null&&g.bb<35)m+=' · Body Battery baixa ('+g.bb+')'}
   return {c,t,passos,m,n};
  }
+ function sugestaoOntem(){const acts=window.__acts||[];const ont=new Date();ont.setDate(ont.getDate()-1);const ds=ont.toISOString().slice(0,10);const a=acts.find(x=>x.d.slice(0,10)===ds);
+   if(!a)return '⌚ Nenhuma corrida sincronizada ontem — se descansou, confirma em Descanso.';
+   const pace=a.s/a.km;const forte=a.km>=12||pace<330;st.ontem=forte?2:1;
+   return '⌚ Garmin: ontem você fez '+a.km.toFixed(2).replace('.',',')+' km. Confirma ou muda se foi diferente.'}
  const btnStyle=sel=>`display:block;width:100%;text-align:left;margin-bottom:10px;padding:15px;background:${sel?'#ff7a1a':'#223656'};border:1px solid ${sel?'#ff7a1a':'#334e78'}`;
  function render(){
   const el=$('coachApp');
@@ -424,7 +429,7 @@ refreshAccount().then(async()=>{await loadHealthVisibility();await loadHealth();
    el.innerHTML=`
    <div style="height:8px;background:#223656;border-radius:99px;overflow:hidden;margin-bottom:14px"><div style="width:${Math.round(passo/PASSOS.length*100)}%;height:100%;background:#ff7a1a"></div></div>
    <small class="note">Pergunta ${passo+1} de ${PASSOS.length}</small>
-   <h3 style="margin:6px 0 14px">${l}</h3>${k==='sono'&&garminInfo?`<p class="note">${garminInfo}</p>`:''}
+   <h3 style="margin:6px 0 14px">${l}</h3>${k==='sono'&&garminInfo?`<p class="note">${garminInfo}</p>`:''}${sugestoes[k]?`<p class="note">${sugestoes[k]}</p>`:''}${k==='ontem'?`<p class="note">${sugestaoOntem()}</p>`:''}
    ${opts.map((o,i)=>`<button data-coach="${k}:${i}" style="${btnStyle(false)}">${o}</button>`).join('')}
    ${passo>0?'<button id="coachVoltar" class="secondary" style="background:#223656">← Voltar</button>':''}`;
    el.querySelectorAll('[data-coach]').forEach(b=>b.onclick=()=>{const [kk,v]=b.dataset.coach.split(':');st[kk]=Number(v);localStorage.setItem('coachCheckin',JSON.stringify(st));passo++;render()});
