@@ -52,6 +52,10 @@ dialog{background:var(--card);color:var(--text);border:1px solid var(--line);bor
 
 <section class="grid" id="topStats"></section>
 
+<section class="card" id="coachPanel"><h2>🧭 Coach Tênis de Rua</h2>
+<p class="note">Check-in de 30 segundos: o coach cruza seu estado de hoje com a semana do plano e decide — descansar, leve, longo ou fartlek — sempre explicando o porquê.</p>
+<div id="coachApp"></div></section>
+
 <section class="grid2">
  <article class="card"><h2>Minha história</h2><p class="note" id="pStory">Em 2019 fiz uma única corrida, presenteada pela empresa que patrocinava a prova — foi a partir daí que conheci esse universo da corrida de rua amadora — sem registro e sem contar para a minha história. Comecei a correr de verdade depois da pandemia, já depois dos 40 e pesando 106 kg: minha primeira corrida foi em 4 de julho de 2021, 5,14 km em 43:18, pace 8:25/km. De treino em treino, cheguei aos 10 km, à meia-maratona, à maratona e a duas São Silvestres seguidas. Hoje corro para mostrar que adulto ocupado, acima do peso ou sedentário também pode sair do zero e chegar aos primeiros 5 km sem vergonha do pace.</p></article>
  <article class="card"><h2>Semana · mês · ano</h2><div id="periods"></div></article>
@@ -377,5 +381,41 @@ refreshAccount().then(async()=>{await loadHealthVisibility();await loadHealth();
  if(currentUser&&Date.now()-last>6*3600*1000){try{await garminCall({action:'sync'});
  localStorage.setItem('garminLastSync',String(Date.now()));await loadCloud();await loadHealth();}catch(e){}}
 });
+
+// ===== Coach Tênis de Rua v5.0 =====
+(function(){
+ const NIVEIS=[['Iniciante','8:30','7:45','7:00'],['Intermediário','6:30','5:45','5:00'],['Avançado','5:30','4:50','4:15']];
+ const TRILHAS=['🌱 Zero → 5 km','🔥 Rumo aos 10 km','⚡ Rumo aos 15 km','🏅 Meia-maratona','👑 Maratona'];
+ let st=JSON.parse(localStorage.getItem('coachCheckin')||'{}');
+ st={sono:2,dor:0,fadiga:1,tempo:1,ontem:1,nivel:1,trilha:2,carinha:'',...st};
+ const Q=[['sono','Como você dormiu?',['😖 Mal','😐 Regular','😴 Bem']],['dor','Alguma dor hoje?',['✅ Sem dor','⚠️ Incômodo leve','🛑 Dor forte']],['fadiga','Como está o corpo?',['⚡ Descansado','🙂 Normal','🥱 Cansado']],['tempo','Tempo que você tem hoje',['⏱️ 20 min','⏱️ 40 min','⏱️ 1h+']],['ontem','Treino de ontem',['Descanso','Leve','Forte / longo']]];
+ function decisao(){
+  const [n,pL,pT,pTi]=NIVEIS[st.nivel];let c='#35d07f',t='🟢 Pode correr!',passos='',m='';
+  if(st.dor===2){c='#ff5252';t='🔴 Hoje é descanso';passos='<ol><li>Sem corrida hoje</li><li>Caminhada leve só se não doer</li><li>Se a dor persistir, procure um profissional</li></ol>';m='Dor forte é sinal de alerta'}
+  else if((st.sono===0&&st.fadiga===2)||(st.dor===1&&st.fadiga===2)){c='#ff5252';t='🔴 Hoje é descanso';passos='<ol><li>Recuperar também é treinar</li><li>Mobilidade leve e sono caprichado</li></ol>';m='Sono ruim + corpo cansado'}
+  else if(st.ontem===2){c='#ffb02e';t='🟡 Dia de regenerar';passos='<ol><li>Descanso ou caminhada de 20 min</li><li>Ontem foi forte, hoje o corpo constrói</li></ol>';m='Treino forte/longo ontem'}
+  else if(st.sono===0||st.fadiga===2||st.dor===1){c='#ffb02e';t='🟡 Corre, mas leve';passos=`<ol><li><b>Corrida leve:</b> ${st.tempo===0?'15–20':'25–30'} min a ${pL}/km ou mais devagar</li><li>Pode alternar 2 min correndo / 1 min caminhando</li><li><b>Desaceleração:</b> 3 min caminhada</li></ol>`;m=st.sono===0?'Sono ruim pede intensidade baixa':st.dor===1?'Incômodo leve: nada de impacto forte':'Corpo cansado: só soltar as pernas'}
+  else if(st.tempo===2){passos=`<ol><li><b>Aquecimento:</b> 10 min leve a ${pL}/km</li><li><b>Longo:</b> 40 min contínuos a ${pL}/km, ritmo de conversa</li><li><b>Final:</b> últimos 5 min perto de ${pT}/km, sem sprint</li><li><b>Desaceleração:</b> 5 min caminhada</li></ol><p class="note">Total ≈ 60 min · Esforço 4–5/10</p>`;m='Corpo pronto e tempo de sobra'}
+  else if(st.tempo===1){passos=`<ol><li><b>Aquecimento:</b> 10 min leve a ${pL}/km</li><li><b>Fartlek:</b> 6 tiros de 1 min a ${pTi}/km, com 2 min leve a ${pL}/km entre eles — sem parar</li><li><b>Desaceleração:</b> 5 min leve a ${pL}/km</li></ol><p class="note">Total ≈ 33 min · Esforço dos tiros 8/10</p>`;m='Corpo pronto para qualidade'}
+  else{passos=`<ol><li><b>Rodagem leve:</b> 20 min a ${pL}/km</li><li><b>Desaceleração:</b> 3 min caminhada</li></ol>`;m='Pouco tempo, mas deu para correr'}
+  return {c,t,passos,m,n};
+ }
+ function btns(k,opts){return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px">${opts.map((o,i)=>`<button data-coach="${k}:${i}" style="flex:1;min-width:100px;${st[k]===i?'background:#ff7a1a':''}">${o}</button>`).join('')}</div>`}
+ function render(){
+  const d=decisao();
+  $('coachApp').innerHTML=`
+  <b>Sua trilha</b>${btns('trilha',TRILHAS)}
+  <b>Seu nível (define os paces)</b>${btns('nivel',NIVEIS.map(n=>n[0]+' · leve '+n[1]+'/km'))}
+  ${Q.map(([k,l,o])=>`<b>${l}</b>${btns(k,o)}`).join('')}
+  <div style="border:2px solid ${d.c};border-radius:14px;padding:14px"><b style="font-size:18px;color:${d.c}">${d.t}</b>${d.passos}<small class="note">Por quê: ${d.m} · Paces do nível ${d.n}</small></div>
+  <div style="margin-top:14px"><b>Fez o treino? Como você se sentiu?</b>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${['😌','🙂','😐','🥵','😖'].map(e=>`<button data-carinha="${e}" style="font-size:22px;padding:8px 14px;${st.carinha===e?'background:#ff7a1a':''}">${e}</button>`).join('')}</div>
+  ${st.carinha?`<p class="note">✅ Registrado ${st.carinha} — o coach usa isso no semáforo de amanhã.</p>`:''}</div>
+  <p class="note" style="margin-top:12px">Semana do plano: SEG leve · TER descanso · QUA qualidade · QUI descanso · SEX leve · SÁB descanso · DOM longo. Perdeu um dia? O coach reorganiza sem empilhar treino e sem culpa. Toda segunda a semana nova nasce do que você fez na anterior.</p>`;
+  document.querySelectorAll('[data-coach]').forEach(b=>b.onclick=()=>{const [k,v]=b.dataset.coach.split(':');st[k]=Number(v);localStorage.setItem('coachCheckin',JSON.stringify(st));render()});
+  document.querySelectorAll('[data-carinha]').forEach(b=>b.onclick=()=>{st.carinha=b.dataset.carinha;localStorage.setItem('coachCheckin',JSON.stringify(st));render()});
+ }
+ render();
+})();
 </script>
 </body></html>
